@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Гор - Кошелек</title>
+<style>
+  :root{
+    --bg1: #0f1226;
+    --bg2: #07102a;
+    --neon: #7bf7ff;
+    --positive: #6ef08a;
+    --negative: #ff6b6b;
+    --card-width: 360px;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+
+  /* Global: remove page scrolling and gestures */
+  html,body{
+    height:100%;
+    margin:0;
+    padding:0;
+    overflow:hidden;              /* hide scrollbars */
+    overscroll-behavior: none;   /* prevent bounce */
+    -webkit-user-select:none;
+    user-select:none;
+    -webkit-touch-callout:none;
+    touch-action:none;           /* disable touch gestures on document */
+    background:
+      radial-gradient(600px 400px at 10% 20%, rgba(123,123,255,0.08), transparent 10%),
+      radial-gradient(500px 300px at 90% 80%, rgba(123,247,255,0.04), transparent 10%),
+      linear-gradient(180deg,var(--bg1),var(--bg2));
+    color:#e9eef8;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    -webkit-text-size-adjust:100%;
+  }
+
+  /* Fullscreen fixed container keeps card centered */
+  .viewport {
+    position:fixed;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    /* safe-area padding for notches and navbars */
+    padding: calc(12px + env(safe-area-inset-top,12px)) calc(12px + env(safe-area-inset-right,12px)) calc(12px + env(safe-area-inset-bottom,12px)) calc(12px + env(safe-area-inset-left,12px));
+    box-sizing:border-box;
+  }
+
+  /* The scale-wrapper allows transform scaling while staying centered */
+  .scale-wrap{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    height:100%;
+    pointer-events:auto;
+    touch-action:auto; /* enable interactions inside */
+  }
+
+  .card {
+    width:var(--card-width);
+    max-width:92vw;
+    border-radius:18px;
+    padding:20px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border: 1px solid rgba(255,255,255,0.04);
+    box-shadow: 0 14px 40px rgba(2,6,23,0.7);
+    backdrop-filter: blur(8px) saturate(120%);
+    position:relative;
+    overflow:visible;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    transform-origin:center center;
+    -webkit-tap-highlight-color: transparent;
+    user-select:text;
+  }
+
+  /* Make card content scrollable internally only if needed */
+  .card-inner{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    align-items:stretch;
+    justify-content:center;
+    max-height: calc(100vh - 80px); /* fallback, JS will adjust scale */
+    overflow:visible;
+  }
+
+  .title{ display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+  .logo{ width:44px;height:44px;border-radius:10px; display:flex;align-items:center;justify-content:center;
+    font-weight:700;color:var(--neon);font-size:20px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    box-shadow: 0 6px 18px rgba(123,107,255,0.06); border:1px solid rgba(123,247,255,0.06);
+  }
+  h1{ font-size:18px;margin:0;font-weight:600;letter-spacing:0.2px; }
+  .subtitle{ font-size:12px;color:rgba(233,238,248,0.6);margin-top:2px; }
+
+  .balance-wrap{ margin-top:6px; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:12px;padding:20px;text-align:center;border: 1px solid rgba(255,255,255,0.03);
+  }
+
+  .label{ font-size:13px;color:rgba(233,238,248,0.6);margin-bottom:8px; }
+  .balance{ font-size:34px;font-weight:700;letter-spacing:1px; display:flex;align-items:baseline;justify-content:center;gap:8px; }
+  .currency{ font-size:16px;color:rgba(233,238,248,0.7); }
+
+  .controls{ margin-top:6px; display:flex;flex-direction:column;gap:10px; }
+  .row{ display:flex;gap:8px;justify-content:space-between; }
+  button.btn{ flex:1; padding:10px 8px; border-radius:10px; background: linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.01));
+    border: 1px solid rgba(255,255,255,0.04); color:var(--neon); font-weight:600; cursor:pointer; transition: transform .12s ease, box-shadow .12s ease, opacity .08s ease;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    touch-action: manipulation;
+  }
+  button.btn:active{ transform:translateY(2px) scale(.997); }
+  button.btn:hover{ box-shadow:0 8px 22px rgba(123,107,255,0.06); }
+
+  .btn.positive{ color:var(--positive); border: 1px solid rgba(110,240,138,0.08); background: linear-gradient(180deg, rgba(110,240,138,0.03), rgba(110,240,138,0.01)); }
+  .btn.negative{ color:var(--negative); border: 1px solid rgba(255,107,107,0.06); background: linear-gradient(180deg, rgba(255,107,107,0.025), rgba(255,107,107,0.01)); }
+  .btn.custom{ background: linear-gradient(90deg, rgba(123,107,255,0.06), rgba(123,247,255,0.03)); color:#fff; font-weight:700; }
+
+  .small{ font-size:12px;color:rgba(233,238,248,0.65); }
+  .footer{ margin-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:rgba(233,238,248,0.55); }
+  .toast{ position:fixed;left:50%;transform:translateX(-50%);bottom:28px; background: rgba(0,0,0,0.6);color:#fff;padding:10px 14px;border-radius:10px;font-weight:600; box-shadow:0 8px 30px rgba(2,6,23,0.7);opacity:0;pointer-events:none;transition:all .28s ease; }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(-6px); pointer-events:auto; }
+  .reset{ background:transparent;border:0;color:rgba(233,238,248,0.45);cursor:pointer;font-size:12px; }
+
+  /* allow internal scrolling only if absolutely necessary - JS will enable it */
+  .card-inner.scrollable { overflow:auto; padding-right:6px; }
+  .card-inner::-webkit-scrollbar{ width:8px; height:8px; }
+  .card-inner::-webkit-scrollbar-thumb{ background: rgba(255,255,255,0.03); border-radius:6px; }
+
+  @media (max-width:420px){
+    :root{ --card-width: 92vw; }
+    .balance{ font-size:28px; }
+  }
+</style>
+</head>
+<body>
+  <div class="viewport" id="viewport">
+    <div class="scale-wrap">
+      <div class="card" id="card" role="application" aria-label="Гор - Кошелек">
+        <div class="card-inner" id="cardInner">
+          <div class="title">
+            <div class="logo">Г</div>
+            <div>
+              <h1>Гор - Кошелек</h1>
+              <div class="subtitle">Быстрые пополнения и списания — всё сохраняется локально</div>
+            </div>
+          </div>
+
+          <div class="balance-wrap" role="region" aria-live="polite">
+            <div class="label">Баланс</div>
+            <div class="balance" id="balanceDisplay">
+              <div id="balanceAmount">0</div>
+              <div class="currency">₽</div>
+            </div>
+          </div>
+
+          <div class="controls" aria-hidden="false">
+            <div class="row">
+              <button class="btn positive" data-amount="100">+100 ₽</button>
+              <button class="btn positive" data-amount="1000">+1 000 ₽</button>
+              <button class="btn positive" data-amount="5000">+5 000 ₽</button>
+              <button class="btn positive" data-amount="50000">+50 000 ₽</button>
+            </div>
+
+            <div class="row">
+              <button class="btn custom" id="customAdd">Свой вариант +</button>
+              <div style="width:8px"></div>
+              <button class="btn positive" data-amount="100000">+100 000 ₽</button>
+            </div>
+
+            <div class="row" style="margin-top:6px;">
+              <button class="btn negative" data-amount="-100">-100 ₽</button>
+              <button class="btn negative" data-amount="-1000">-1 000 ₽</button>
+              <button class="btn negative" data-amount="-5000">-5 000 ₽</button>
+              <button class="btn negative" data-amount="-50000">-50 000 ₽</button>
+            </div>
+
+            <div class="row">
+              <button class="btn custom" id="customSubtract">Свой вариант -</button>
+              <div style="width:8px"></div>
+              <button class="btn negative" data-amount="-100000">-100 000 ₽</button>
+            </div>
+          </div>
+
+          <div class="footer">
+            <div class="small">Сохранено локально (localStorage)</div>
+            <div><button class="reset" id="resetBtn" title="Сбросить баланс в 0 ₽">Сброс</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Текст</div>
+
+<script>
+(function(){
+  const KEY = 'gor_wallet_balance_v1';
+  const defaultBalance = 0;
+
+  const el = id => document.getElementById(id);
+  const card = el('card');
+  const cardInner = el('cardInner');
+  const viewport = el('viewport');
+  const balanceAmount = el('balanceAmount');
+  const toast = el('toast');
+
+  // formatting
+  const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/\u00A0/g, '\u202F');
+
+  // load balance
+  let balance = loadBalance();
+  renderBalance(balance);
+
+  // attach button listeners
+  document.querySelectorAll('button[data-amount]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const raw = btn.getAttribute('data-amount') || '0';
+      const num = parseInt(raw,10) || 0;
+      changeBalance(num);
+    });
+  });
+  el('customAdd').addEventListener('click', ()=> handleCustom(true));
+  el('customSubtract').addEventListener('click', ()=> handleCustom(false));
+  el('resetBtn').addEventListener('click', ()=>{
+    if(confirm('Сбросить баланс до 0 ₽?')) {
+      balance = defaultBalance;
+      saveBalance(balance);
+      animateBalance();
+      showToast('Баланс сброшен');
+    }
+  });
+
+  function loadBalance(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if(raw === null){ localStorage.setItem(KEY, String(defaultBalance)); return defaultBalance; }
+      const val = parseFloat(raw);
+      if(Number.isFinite(val)) return Math.round(val);
+      localStorage.setItem(KEY, String(defaultBalance));
+      return defaultBalance;
+    }catch(e){ return defaultBalance; }
+  }
+  function saveBalance(v){ try{ localStorage.setItem(KEY, String(Math.round(v))); }catch(e){} }
+  function renderBalance(v){ balanceAmount.textContent = fmt(v); }
+  function changeBalance(delta){
+    const prev = balance;
+    balance = Math.round(balance + delta);
+    saveBalance(balance);
+    animateBalance(prev, balance);
+    const sign = delta>=0 ? '+' : '';
+    showToast(`${sign}${fmt(delta)} ₽`);
+  }
+  function handleCustom(isAdd){
+    const verb = isAdd ? 'прибавить' : 'убавить';
+    let input = prompt(`Введите сумму, которую хотите ${verb} (только числа). Пример: 1000 или 1 000 000`);
+    if(input === null) return;
+    input = String(input).trim();
+    if(input === ''){ showToast('Пустой ввод'); return; }
+    const cleaned = input.replace(/[^\d\-\,\.]/g,'').replace(',', '.');
+    if(cleaned === '' || cleaned === '-' || cleaned === '.') { showToast('Неверная сумма'); return; }
+    let num = Number(cleaned);
+    if(!Number.isFinite(num) || isNaN(num)) { showToast('Неверная сумма'); return; }
+    num = Math.round(Math.abs(num));
+    if(num === 0){ showToast('Сумма должна быть больше 0'); return; }
+    const delta = isAdd ? num : -num;
+    changeBalance(delta);
+  }
+
+  // animate balance number
+  function animateBalance(prev = null, next = null){
+    if(prev === null || next === null || Math.abs(next - prev) > 2000000){
+      renderBalance(balance); pulse(); return;
+    }
+    const duration = 400; const start = performance.now();
+    function step(now){
+      const t = Math.min(1, (now - start) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const val = Math.round(prev + (next - prev) * ease);
+      renderBalance(val);
+      if(t < 1) requestAnimationFrame(step); else pulse();
+    }
+    requestAnimationFrame(step);
+  }
+  function pulse(){
+    const parent = balanceAmount.parentElement;
+    parent.animate([{ boxShadow: '0 0 0px rgba(123,107,255,0.0)' },
+                    { boxShadow: '0 12px 40px rgba(123,107,255,0.12)' },
+                    { boxShadow: '0 0 0px rgba(123,107,255,0.0)' }], { duration: 650, easing: 'ease-out' });
+  }
+
+  // toast helper
+  let toastTimer = null;
+  function showToast(text, ms = 1300){
+    if(toastTimer) clearTimeout(toastTimer);
+    toast.textContent = text; toast.classList.add('show');
+    toastTimer = setTimeout(()=>{ toast.classList.remove('show'); toastTimer = null; }, ms);
+  }
+
+  /* ----------------------
+     Prevent scrolling globally
+     ---------------------- */
+  function preventDefault(e){ e.preventDefault(); }
+  window.addEventListener('wheel', preventDefault, {passive:false});
+  window.addEventListener('touchmove', preventDefault, {passive:false});
+  window.addEventListener('keydown', function(e){
+    const dis = ['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '];
+    if(dis.includes(e.key)) { e.preventDefault(); }
+  }, {passive:false});
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+
+  /* ----------------------
+     Adaptive scaling so the card always fits the viewport (no page scroll).
+     Keeps the card visually higher (shiftUpVh) so it appears above center like in the screenshot.
+     ---------------------- */
+  const shiftUpVh = 6; // how many viewport-height units to shift the card upward (positive value moves up)
+
+  function computeAndApplyScale(){
+    // Allow tiny breathing room for safe-area + margins
+    const paddingVert = 48; // px total for top+bottom margins
+    // Get viewport height robustly
+    const vvHeight = (window.visualViewport && window.visualViewport.height) ? window.visualViewport.height : window.innerHeight;
+    const availableH = Math.max(200, vvHeight - paddingVert);
+
+    // measure the natural height of the card (unscaled)
+    card.style.transform = 'none';
+    const rect = card.getBoundingClientRect();
+    const naturalH = rect.height;
+    const naturalW = rect.width;
+
+    // compute scale
+    let scale = 1;
+    if(naturalH > availableH){
+      scale = (availableH) / naturalH;
+    }
+
+    // width fit
+    const vvWidth = (window.visualViewport && window.visualViewport.width) ? window.visualViewport.width : window.innerWidth;
+    if(naturalW > vvWidth * 0.94){
+      const scaleW = (vvWidth * 0.94) / naturalW;
+      scale = Math.min(scale, scaleW);
+    }
+
+    // Clamp scale to reasonable minimum to keep UI usable
+    scale = Math.max(scale, 0.68);
+
+    // Apply transform including vertical offset (translateY up)
+    const translateY = `translateY(-${shiftUpVh}vh)`;
+    card.style.transform = `${translateY} scale(${scale})`;
+
+    // internal scroll if still too tall
+    const scaledHeight = naturalH * scale;
+    if(scaledHeight > availableH - 8){
+      cardInner.classList.add('scrollable');
+      cardInner.style.maxHeight = (availableH - 20) + 'px';
+    }else{
+      cardInner.classList.remove('scrollable');
+      cardInner.style.maxHeight = 'none';
+    }
+  }
+
+  // initial scale and on resize/viewport changes
+  computeAndApplyScale();
+  window.addEventListener('resize', computeAndApplyScale);
+  window.addEventListener('orientationchange', () => setTimeout(computeAndApplyScale, 250));
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize', computeAndApplyScale);
+    window.visualViewport.addEventListener('scroll', computeAndApplyScale);
+  }
+  window.addEventListener('load', () => setTimeout(computeAndApplyScale, 120));
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(computeAndApplyScale, 120);
+  });
+
+  // Allow interactions on card (touch)
+  card.addEventListener('touchstart', (e)=>{ e.stopPropagation(); }, {passive:true});
+  card.setAttribute('tabindex', '0');
+
+})();
+</script>
+</body>
+</html>
